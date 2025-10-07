@@ -8,7 +8,7 @@ use Moose;
 use Moose::Util::TypeConstraints;
 use Carp qw(croak);
 
-our $VERSION = '1.24';
+our $VERSION = '1.27';
 
 extends 'CHI::Driver';
 
