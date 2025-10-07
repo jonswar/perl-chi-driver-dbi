@@ -1,6 +1,7 @@
 *.tar.gz
 .lwpcookies
 .tidyall.d
+.build
 Build
 MANIFEST
 MANIFEST.bak
