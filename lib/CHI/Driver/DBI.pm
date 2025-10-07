@@ -4,36 +4,43 @@ use strict;
 use warnings;
 
 use DBI::Const::GetInfoType;
-use Moose;
-use Moose::Util::TypeConstraints;
-use Carp qw(croak);
+use Moo;
+use MooX::Types::MooseLike::Base qw( CodeRef HashRef Maybe Str );
+use Carp qw( croak );
 
 our $VERSION = '1.27';
 
 extends 'CHI::Driver';
 
-my $type = "CHI::Driver::DBI";
+sub DBIHandleGenerator {
+    my ($db) = @_;
 
-subtype "$type.DBIHandleGenerator" => as 'CodeRef';
-subtype "$type.DBIXConnector"      => as 'DBIx::Connector';
-subtype "$type.DBIHandle"          => as 'DBI::db';
+    return undef            if !defined $db;
+    return $db              if ref $db eq 'CODE';
+    return sub { $db }      if eval { $db->isa('DBI::db') };
+    return sub { $db->dbh } if eval { $db->isa('DBIx::Connector') };
 
-coerce "$type.DBIHandleGenerator" => from "$type.DBIXConnector" => via {
-    my $dbixconn = $_;
-    sub { $dbixconn->dbh }
-};
-coerce "$type.DBIHandleGenerator" => from "$type.DBIHandle" => via {
-    my $dbh = $_;
-    sub { $dbh }
-};
+    croak "dbh attribute ($db) should be ",
+        "a CODE, DBIx::Connector, or DBI::db reference";
+}
 
-has 'db_name'      => ( is => 'rw', isa => 'Str' );
-has 'dbh'          => ( is => 'ro', isa => "$type.DBIHandleGenerator", coerce => 1 );
-has 'dbh_ro'       => ( is => 'ro', isa => "$type.DBIHandleGenerator", predicate => 'has_dbh_ro', coerce => 1 );
-has 'sql_strings'  => ( is => 'rw', isa => 'HashRef', lazy_build => 1 );
-has 'table_prefix' => ( is => 'rw', isa => 'Str', default => 'chi_' );
+has 'db_name'      => ( is => 'rw', isa => Str );
 
-__PACKAGE__->meta->make_immutable;
+has 'dbh'          => (
+    is => 'ro',
+    isa => Maybe[CodeRef],
+    coerce => \&DBIHandleGenerator,
+);
+
+has 'dbh_ro'       => (
+    is => 'ro',
+    isa => Maybe[CodeRef],
+    predicate => 'has_dbh_ro',
+    coerce => \&DBIHandleGenerator,
+);
+
+has 'sql_strings'  => ( is => 'lazy', isa => HashRef );
+has 'table_prefix' => ( is => 'rw', isa => Str, default => 'chi_' );
 
 sub BUILD {
     my ( $self, $args ) = @_;
